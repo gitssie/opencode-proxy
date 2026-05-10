@@ -1,0 +1,57 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: opencode
+      POSTGRES_PASSWORD: ${PROXY_SERVICE_PASS:-devpassword}
+      POSTGRES_DB: opencode
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./INIT.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opencode"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PROXY_HOST_PORT:-5432}:5432"
+    environment:
+      PROXY_LISTEN: ":5432"
+      PROXY_BACKEND: "postgres:5432"
+      PROXY_SERVICE_USER: opencode
+      PROXY_SERVICE_PASS: ${PROXY_SERVICE_PASS:-devpassword}
+      PROXY_SERVICE_DB: opencode
+      PROXY_ALLOWED_TOKENS: ${PROXY_ALLOWED_TOKENS:-user_local:dev-token-12345}
+      CONFIG_LISTEN: ":9080"
+      CONFIG_DB_URL: postgres://opencode:${PROXY_SERVICE_PASS:-devpassword}@postgres:5432/opencode?sslmode=disable
+      PROXY_USER_SCHEMA_PREFIX: ${PROXY_USER_SCHEMA_PREFIX:-sandbox_}
+      PROXY_AUTO_MIGRATE: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  config:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${CONFIG_HOST_PORT:-9080}:9080"
+    environment:
+      PROXY_ALLOWED_TOKENS: ${PROXY_ALLOWED_TOKENS:-user_local:dev-token-12345}
+      CONFIG_LISTEN: ":9080"
+      CONFIG_DB_URL: postgres://opencode:${PROXY_SERVICE_PASS:-devpassword}@postgres:5432/opencode?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

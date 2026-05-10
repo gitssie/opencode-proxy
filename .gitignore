@@ -1,0 +1,13 @@
+# Binary
+opencode-proxy
+
+# Swarm state (ephemeral)
+.swarm/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
